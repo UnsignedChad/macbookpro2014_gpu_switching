@@ -1,0 +1,18 @@
+#!/bin/bash
+G=$(/usr/local/bin/gpu-active)
+BOOST=$(cat /run/gpu-perf.state 2>/dev/null || echo save)
+if [ "$G" = intel ]; then OTHER=NVIDIA; SW=nvidia; GU=Intel; else OTHER=Intel; SW=intel; GU=NVIDIA; fi
+if [ "$BOOST" = max ]; then BTOG="NVIDIA: drop to Eco (save power)"; BACT=off; else BTOG="NVIDIA: boost to MAX (for games)"; BACT=on; fi
+CH=$(zenity --list --title="GPU control" --width=430 --height=230 \
+   --text="Desktop GPU: <b>$GU</b>      NVIDIA clocks: <b>$BOOST</b>" \
+   --hide-header --column=a \
+   "$BTOG" \
+   "Switch desktop to $OTHER (reboots)" 2>/dev/null)
+[ -z "$CH" ] && exit 0
+case "$CH" in
+  Switch*) zenity --question --width=340 --title="Switch GPU" \
+             --text="Reboot now and switch the desktop to <b>$OTHER</b>?" \
+             --ok-label="Reboot & switch" --cancel-label="Cancel" 2>/dev/null \
+             && sudo /usr/local/bin/gpu-mode "$SW" && sudo systemctl reboot ;;
+  *) notify-send -i nvidia "NVIDIA performance" "$(sudo /usr/local/bin/gpu-perf $BACT 2>&1)" ;;
+esac

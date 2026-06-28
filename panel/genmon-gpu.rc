@@ -1,0 +1,4 @@
+Command=/usr/local/bin/gpu-perf-genmon
+UpdatePeriod=3000
+UseLabel=0
+Text=GPU

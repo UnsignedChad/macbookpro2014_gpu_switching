@@ -1,0 +1,13 @@
+#!/bin/bash
+# Print the GPU currently driving the internal panel (the active desktop GPU): intel | nvidia
+for s in /sys/class/drm/card*-eDP-*/status /sys/class/drm/card*-LVDS-*/status; do
+    [ -e "$s" ] || continue
+    [ "$(cat "$s" 2>/dev/null)" = connected ] || continue
+    card=$(basename "$(dirname "$s")" | grep -oE '^card[0-9]+')
+    drv=$(basename "$(readlink -f "/sys/class/drm/$card/device/driver" 2>/dev/null)" 2>/dev/null)
+    case "$drv" in
+        i915|xe)        echo intel;  exit 0 ;;
+        nouveau|nvidia) echo nvidia; exit 0 ;;
+    esac
+done
+echo nvidia

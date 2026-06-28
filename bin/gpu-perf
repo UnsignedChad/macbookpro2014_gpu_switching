@@ -1,0 +1,50 @@
+#!/bin/bash
+# gpu-perf — toggle the NVIDIA (nouveau) GPU performance level on this MacBookPro11,3.
+# Kepler nouveau does not auto-reclock under load, so use this to boost before gaming/emulation.
+#   sudo gpu-perf on       -> max clocks (pstate 0f): core 925 / mem 5016 MHz
+#   sudo gpu-perf off      -> power-save (pstate 07): low clocks, cooler / longer battery
+#   sudo gpu-perf toggle   -> flip between max and power-save
+#   sudo gpu-perf state    -> print just: max | save   (used by the panel button)
+#   sudo gpu-perf status   -> show available states + current pstate
+# Auto-detects the nouveau DRM node, so it keeps working even after the Intel GPU is enabled.
+# Last-set state is cached in /run/gpu-perf.state (world-readable) so the panel can show it without sudo.
+set -euo pipefail
+STATE_FILE=/run/gpu-perf.state
+
+find_ps() {
+  local d
+  for d in /sys/kernel/debug/dri/*/; do
+    if grep -qs nouveau "$d/name" 2>/dev/null && [ -e "$d/pstate" ]; then
+      printf '%s' "$d/pstate"; return 0
+    fi
+  done
+  return 1
+}
+
+require_ps() {
+  local ps
+  if ! ps=$(find_ps); then
+    echo "gpu-perf: no nouveau pstate found (run with sudo; is nouveau loaded?)" >&2
+    exit 1
+  fi
+  printf '%s' "$ps"
+}
+
+write_state() { echo "$1" > "$STATE_FILE" 2>/dev/null && chmod 644 "$STATE_FILE" 2>/dev/null || true; }
+cur_state()   { cat "$STATE_FILE" 2>/dev/null || echo save; }
+
+set_max()  { local ps; ps=$(require_ps); echo 0f > "$ps"; write_state max;  echo "NVIDIA GPU -> MAX performance (0f)"; }
+set_save() { local ps; ps=$(require_ps); echo 07 > "$ps"; write_state save; echo "NVIDIA GPU -> power-save (07)"; }
+
+case "${1:-status}" in
+  on|max|high|perf) set_max ;;
+  off|low|save)     set_save ;;
+  toggle)           [ "$(cur_state)" = max ] && set_save || set_max ;;
+  state)            cur_state ;;
+  status)
+    ps=$(find_ps || true)
+    echo "state: $(cur_state)"
+    if [ -n "$ps" ]; then echo "pstate: $ps"; cat "$ps"; else echo "(no nouveau pstate visible)"; fi
+    ;;
+  *) echo "usage: sudo gpu-perf [on|off|toggle|state|status]" >&2; exit 1 ;;
+esac

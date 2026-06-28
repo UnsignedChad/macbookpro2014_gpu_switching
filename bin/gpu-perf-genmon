@@ -1,0 +1,21 @@
+#!/bin/bash
+G=$(/usr/local/bin/gpu-active 2>/dev/null || echo nvidia)
+if [ "$G" = intel ]; then
+    echo "<txt> <span foreground='#0a84ff' weight='bold'>Intel</span></txt>"
+    echo "<tool>Desktop GPU: Intel Iris Pro 5200 (low power / best battery).
+The NVIDIA dGPU is idle - send a game to it live, no reboot:
+    DRI_PRIME=1 &lt;game&gt;
+Click for switch info.</tool>"
+else
+    S=$(cat /run/gpu-perf.state 2>/dev/null || echo save)
+    if [ "$S" = max ]; then
+        echo "<txt> <span foreground='#ff9500' weight='bold'>NVIDIA MAX</span></txt>"
+        echo "<tool>Desktop GPU: NVIDIA GT 750M - MAX clocks (core 925 / mem 5016 MHz).
+Click to drop to power-save.</tool>"
+    else
+        echo "<txt> <span foreground='#30d158' weight='bold'>NVIDIA</span></txt>"
+        echo "<tool>Desktop GPU: NVIDIA GT 750M - power-save clocks.
+Click to boost to MAX before gaming / emulation.</tool>"
+    fi
+fi
+echo "<txtclick>/usr/local/bin/gpu-perf-click</txtclick>"
